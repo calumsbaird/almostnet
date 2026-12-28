@@ -5,4 +5,4 @@ A side-by-side view of the same request through AlmostNet (left) and on the real
 - `public/` is the static page. `shell.js` understands `curl`, optionally piped into `grep`, `head`, `sed s///` or simple `jq` paths.
 - `worker.js` serves the page and forwards `/api/*` to the proxy, so the proxy key never reaches the browser.
 
-Bindings: `ASSETS` (with `run_worker_first`), `DEMO_KEY` (open the page once with `/?k=<key>`), `PROXY` (service binding) and `PROXY_KEY`.
+Bindings: `ASSETS` (with `run_worker_first`), `DEMO_KEY` (open the page once with `/?k=<key>`), `PROXY` (service binding) `PROXY_KEY` and `SANDBOX` (service binding to the terminal Worker, entrypoint `Embed`).

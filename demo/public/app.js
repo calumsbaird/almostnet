@@ -13,11 +13,13 @@ const PULLS = "https://api.github.com/repos/calumsbaird/almostnet-demoapp/pulls"
 const PRESETS = [
   ["Read Wikipedia", "curl -s https://en.wikipedia.org/wiki/Capybara | sed 's/<[^>]*>//g' | grep 'living rodent'"],
   ["List pull requests", `curl -s ${PULLS} | jq '.[].title'`],
-  ["Open a pull request", `curl -s -X POST ${PULLS} -d '{"title":"Add a dark theme","head":"claude/project-thread-wwchbw","base":"master","body":"Opened from the sandbox"}'`],
+  ["Open a pull request", `curl -s -X POST ${PULLS} -d '{"title":"Add a dark theme","head":"claude/project-thread-wwchbw","base":"master","body":"Opened from the sandbox"}' | jq .html_url`],
   ["Try to delete the repo", "curl -s -X DELETE https://api.github.com/repos/calumsbaird/almostnet-demoapp"],
 ];
 const LABEL = { pass: "Passed", edit: "Edited", fake: "Faked", refuse: "Refused" };
-const NOT_SENT = "Not sent. The real site never received this request.";
+const missing = (request) => (request.method === "GET"
+  ? "This does not exist on the real site."
+  : "Not sent. The real site never received this request.");
 const MAX_LINES = 60;
 
 let busy = false;
@@ -121,7 +123,7 @@ async function run(command) {
     } else {
       const all = res.decision === "fake";
       l.append(renderLines(left.split("\n").map((text) => ({ changed: all, parts: [{ text, changed: all }] })), res.decision));
-      r.append(el("div", "note", NOT_SENT));
+      r.append(el("div", "note", missing(request)));
     }
     if (!left) l.append(el("div", "note", "Nothing here"));
     last = { request, res };
@@ -140,7 +142,7 @@ async function run(command) {
 function renderPage(target, res, other) {
   target.replaceChildren();
   if (!last) return target.append(el("p", "note", "Run a command first."));
-  if (!res) return target.append(el("p", "note", NOT_SENT));
+  if (!res) return target.append(el("p", "note", missing(last.request)));
   const type = Object.entries(res.headers || {}).find(([k]) => k.toLowerCase() === "content-type")?.[1] || "";
   if (type.includes("html")) {
     const f = el("iframe");
@@ -230,6 +232,33 @@ for (const tabs of document.querySelectorAll(".tabs")) {
     for (const [k, id] of Object.entries(views)) $(id).hidden = k !== view;
     $(tabs.dataset.side === "left" ? "laddr" : "raddr").hidden = view !== "page";
   };
+}
+// The full terminal is its own page: two real shells, sharing this session's log.
+let poll;
+$("modes").onclick = (e) => {
+  const mode = e.target.dataset.mode;
+  if (!mode) return;
+  for (const b of $("modes").children) b.setAttribute("aria-pressed", b.dataset.mode === mode);
+  $("compare").hidden = $("presets").hidden = mode !== "compare";
+  $("shell").hidden = mode !== "shell";
+  clearInterval(poll);
+  if (mode === "compare") return;
+  poll = setInterval(refresh, 3000);
+  if (!$("shell").children.length) openShell();
+};
+async function openShell() {
+  $("shell").replaceChildren(el("p", "note", "Starting two shells. The first start takes about 15 seconds."));
+  try {
+    const { url } = await api("shell", {});
+    const frame = el("iframe");
+    frame.title = "Full terminal";
+    frame.src = url;
+    $("shell").replaceChildren(frame);
+  } catch (e) {
+    const retry = el("button", "", "Try again");
+    retry.onclick = openShell;
+    $("shell").replaceChildren(el("p", "note", e.message), retry);
+  }
 }
 for (const [label, command] of PRESETS) {
   const b = el("button", "", label);

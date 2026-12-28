@@ -10,6 +10,10 @@
 <header>
   <h1>AlmostNet</h1>
   <span id="mode" class="mode">Connecting</span>
+  <div class="tabs" id="modes">
+    <button data-mode="compare" aria-pressed="true">Compare requests</button>
+    <button data-mode="shell" aria-pressed="false">Full terminal</button>
+  </div>
   <div class="spacer"></div>
   <label class="switch"><input type="checkbox" id="hl" checked> Highlight what’s different</label>
   <button id="reset">Reset</button>
@@ -17,7 +21,7 @@
 
 <nav id="presets" aria-label="Try a command"></nav>
 
-<main>
+<main id="compare">
   <section class="pane" aria-labelledby="lt">
     <div class="bar">
       <h2 id="lt">Through AlmostNet</h2>
@@ -50,6 +54,7 @@
     <div class="state" id="state" hidden></div>
   </section>
 </main>
+<section class="pane embed" id="shell" aria-label="Full terminal" hidden></section>
 
 <section class="log" aria-labelledby="logt">
   <div class="bar"><h2 id="logt">Request log</h2><span id="counts"></span></div>

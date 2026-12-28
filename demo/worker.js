@@ -2,7 +2,8 @@
 // AlmostNet proxy, keeping the proxy key on this side.
 //
 // Bindings: ASSETS (static files), DEMO_KEY (link key for this page),
-// PROXY (service binding to the proxy Worker) and PROXY_KEY.
+// PROXY (service binding to the proxy Worker), PROXY_KEY, and SANDBOX (service
+// binding to the terminal Worker, entrypoint Embed).
 
 const ROUTES = {
   "/api/fetch": "POST",
@@ -40,6 +41,11 @@ export default {
     if (!url.pathname.startsWith("/api/")) return env.ASSETS.fetch(request);
     if (url.pathname === "/api/config") return json({ live: Boolean(env.PROXY) });
 
+    if (url.pathname === "/api/shell" && request.method === "POST") {
+      const { session } = await request.json();
+      if (!/^[A-Za-z0-9_-]{1,40}$/.test(session)) return json({ error: "Bad session" }, 400);
+      return json({ url: await env.SANDBOX.url(session, 2) });
+    }
     if (ROUTES[url.pathname] !== request.method) return json({ error: "Not found" }, 404);
     if (!env.PROXY) return json({ error: "The proxy is not connected" }, 503);
 
