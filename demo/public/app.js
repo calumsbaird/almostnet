@@ -147,7 +147,9 @@ $("panels").onclick = (e) => { if (e.target.dataset.panel) panel(e.target.datase
 
 // Loading one web page sends many requests of its own: data, statistics, badges. These are hidden
 // unless asked for, so that the pages opened and the changes made are easy to see.
-const isBackground = (x) => x.type !== undefined && x.type !== "Document";
+// "Invalid InterceptionId" is a request the browser dropped, for example because the page changed.
+const isBackground = (x) => (x.type !== undefined && x.type !== "Document")
+  || /Invalid InterceptionId/.test(x.reason ?? "");
 let background = false;
 $("background").onchange = (e) => { background = e.target.checked; refresh(); };
 
