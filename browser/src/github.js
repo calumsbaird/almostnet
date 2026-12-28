@@ -4,7 +4,13 @@
 
 const READ_HOSTS = /(^|\.)(github\.com|githubassets\.com|githubusercontent\.com)$/;
 
-export const newState = () => ({ pulls: [], highest: {} });
+/** Keeps simulated pull requests in memory. The worker swaps in a store shared with the terminal. */
+export function newState() {
+  const state = { pulls: [], highest: {} };
+  state.create = async (pull) => addPull(state, pull);
+  state.comment = async (pull, body) => { pull.comments.push({ author: 'calumsbaird', body, createdAt: new Date().toISOString() }); };
+  return state;
+}
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 // Safe inside a JSON string that sits in a <script> tag.
@@ -38,7 +44,7 @@ const real = (reason) => ({ action: 'real', reason });
 const edit = (fn, reason) => ({ action: 'edit', reason, edit: fn });
 
 /** Returns { action: real|edit|fake|refuse, reason, response?, edit?, navigate? } and records faked writes in state. */
-export function decide(request, state, template) {
+export async function decide(request, state, template) {
   const url = new URL(request.url);
   if (url.protocol === 'data:' || url.protocol === 'blob:') return real('inline data');
   const read = request.method === 'GET' || request.method === 'HEAD';
@@ -53,11 +59,11 @@ export function decide(request, state, template) {
     const form = new URLSearchParams(request.body || '');
     if (section === 'pull' && id === 'create') {
       if (!form.get('title') || !form.get('head')) return refuse('a pull request needs a title and a branch');
-      const made = addPull(state, { owner, repo, title: form.get('title'), body: form.get('body') || '', head: form.get('head'), base: form.get('base') || undefined });
+      const made = await state.create({ owner, repo, title: form.get('title'), body: form.get('body') || '', head: form.get('head'), base: form.get('base') || undefined });
       return redirect(`https://github.com${home}/pull/${made.number}`, `saved simulated pull request #${made.number}; GitHub was not contacted`);
     }
     if (pull && rest[0] === 'comment') {
-      if (form.get('comment')?.trim()) pull.comments.push({ author: 'calumsbaird', body: form.get('comment'), createdAt: new Date().toISOString() });
+      if (form.get('comment')?.trim()) await state.comment(pull, form.get('comment'));
       return redirect(`https://github.com${home}/pull/${id}#issue-comment-box`, `saved simulated comment on #${id}; GitHub was not contacted`);
     }
     return refuse('unknown write');
@@ -82,6 +88,8 @@ export function decide(request, state, template) {
       const value = pullPage(pull, template).match(new RegExp(`<rails-partial data-partial-name="${name}"[^>]*>(.*?)</rails-partial>`, 's'))?.[1];
       if (value) return data({ payload: { [name]: { value } } }, id);
     }
+    if (rest[1] === 'diffstat' && pull.stats) return data({ diffstat: { linesAdded: pull.stats.added, linesDeleted: pull.stats.deleted, linesChanged: pull.stats.added + pull.stats.deleted } }, id);
+    if (rest[1] === 'tab_counts' && pull.stats) return data({ annotationsCount: 0, checksCount: 0, conversationCount: pull.comments.length, filesChangedCount: pull.stats.files, filesChangedCountLimitExceeded: false, unresolvedConversationCount: 0, resolvedConversationCount: 0, findingsCount: 0, artifactsCount: null }, id);
     if (rest[1] === 'processing_indicator') return data({ stale: false, latest_unsynced_push_to_head_ref_at: null }, id);
     return fake(404, { 'content-type': 'text/plain' }, '', `background data for simulated pull request #${id}`);
   }
@@ -176,7 +184,7 @@ export function pullPage(p, template) {
 
 const commentBox = (p) => p.comments.map((c) => `
   <div class="TimelineItem pt-3"><div class="TimelineItem-body my-0"><div class="timeline-comment comment tmp-ml-n3">
-    <div class="timeline-comment-header clearfix"><h3 class="f5 text-normal py-2"><strong><a class="author Link--primary text-bold" href="/${esc(c.author)}">${esc(c.author)}</a></strong>
+    <div class="timeline-comment-header d-flex flex-row"><h3 class="f5 text-normal py-2"><strong><a class="author Link--primary text-bold" href="/${esc(c.author)}">${esc(c.author)}</a></strong>
       commented <relative-time datetime="${c.createdAt}" class="no-wrap"></relative-time></h3></div>
     <div class="comment-body markdown-body d-block">${paragraphs(c.body)}</div>
   </div></div></div>`).join('') + `

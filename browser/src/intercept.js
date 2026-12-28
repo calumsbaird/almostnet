@@ -37,7 +37,7 @@ export class Cdp {
 }
 
 /** Every page, frame and worker is paused as it opens until its requests are being checked. */
-export async function intercept(cdp, { state, template, onDecision, onChange }) {
+export async function intercept(cdp, { state, template, onDecision }) {
   const attach = { autoAttach: true, waitForDebuggerOnStart: true, flatten: true };
 
   const seen = new Set();
@@ -92,9 +92,8 @@ export async function intercept(cdp, { state, template, onDecision, onChange }) 
     const { method, url, headers, postData, postDataEntries } = event.request;
     const body = postDataEntries?.map((e) => decode(e.bytes || '')).join('') ?? postData ?? '';
     const request = { method, url, body, accept: header(headers, 'accept') || '', type: event.resourceType };
-    const before = state.pulls.length + state.pulls.reduce((n, p) => n + p.comments.length, 0);
-    const result = decide(request, state, template);
-    if (state.pulls.length + state.pulls.reduce((n, p) => n + p.comments.length, 0) !== before) await onChange?.();
+    await state.refresh?.(request);
+    const result = await decide(request, state, template);
     onDecision({ action: result.action, method, url, reason: result.reason, type: event.resourceType });
 
     if (result.action === 'real') return send('Fetch.continueRequest');
