@@ -8,84 +8,62 @@
 <link rel="stylesheet" href="/docs.css">
 </head>
 <body class="docs">
-<header><h1><a href="/">AlmostNet</a></h1><span>Docs</span><div class="spacer"></div><a href="/">Open the demo</a></header>
+<header><h1><a href="/">AlmostNet</a></h1><span>Docs</span><a href="/">Open the demo</a></header>
 <article>
-<h2>How each request is decided</h2>
-<p>Real reads go through. Changes never leave: they are copied into the session or refused.</p>
-<div class="fig"><svg viewBox="0 0 1200 540" role="img" aria-label="Each request is passed, edited, faked or refused, and the decision is logged">
+<h2>The idea</h2>
+<p>Reads come from the real internet. Writes are faked, so nothing real changes.</p>
+<div class="fig"><svg viewBox="0 0 1200 320" role="img" aria-label="Every request goes to AlmostNet. Reads go on to the real internet. Writes are saved in a separate copy and added to later reads.">
 <defs><marker id="m" orient="auto" markerWidth="8" markerHeight="8" refX="7" refY="4"><path d="M0 0L8 4L0 8Z"/></marker></defs>
-<rect class="b " x="10" y="180" width="150" height="80" rx="6"/><text class="" x="85.0" y="206" text-anchor="middle"><tspan class="t">Request</tspan><tspan x="85.0" dy="19">curl, script or</tspan><tspan x="85.0" dy="19">terminal</tspan></text>
-<path class="a" d="M160 220H238" marker-end="url(#m)"/>
-<rect class="b core" x="240" y="170" width="190" height="100" rx="6"/><text class="core" x="335.0" y="206" text-anchor="middle"><tspan class="t">Decide</tspan><tspan x="335.0" dy="19">read or change?</tspan><tspan x="335.0" dy="19">anything faked here?</tspan></text>
-<path class="a" d="M430 220H465"/>
-<path class="a" d="M465 58V388"/>
-<path class="a" d="M465 58H658" marker-end="url(#m)"/>
-<text class="n" x="478" y="48" text-anchor="start">a read, nothing changed</text>
-<rect class="b pass" x="660" y="20" width="230" height="76" rx="6"/><text class="pass" x="775.0" y="53.5" text-anchor="middle"><tspan class="t">Pass</tspan><tspan x="775.0" dy="19">fetch the real page</tspan></text>
-<path class="a" d="M890 58H958" marker-end="url(#m)"/>
-<rect class="b " x="960" y="20" width="230" height="76" rx="6"/><text class="" x="1075.0" y="53.5" text-anchor="middle"><tspan class="t">Real reply</tspan><tspan x="1075.0" dy="19">unchanged</tspan></text>
-<path class="a" d="M465 168H658" marker-end="url(#m)"/>
-<text class="n" x="478" y="158" text-anchor="start">a read we changed</text>
-<rect class="b edit" x="660" y="130" width="230" height="76" rx="6"/><text class="edit" x="775.0" y="154" text-anchor="middle"><tspan class="t">Edit</tspan><tspan x="775.0" dy="19">fetch it, add the</tspan><tspan x="775.0" dy="19">session’s fake changes</tspan></text>
-<path class="a" d="M890 168H958" marker-end="url(#m)"/>
-<rect class="b " x="960" y="130" width="230" height="76" rx="6"/><text class="" x="1075.0" y="163.5" text-anchor="middle"><tspan class="t">Edited reply</tspan><tspan x="1075.0" dy="19">real reply kept to compare</tspan></text>
-<path class="a" d="M465 278H658" marker-end="url(#m)"/>
-<text class="n" x="478" y="268" text-anchor="start">a change we can copy</text>
-<rect class="b fake" x="660" y="240" width="230" height="76" rx="6"/><text class="fake" x="775.0" y="264" text-anchor="middle"><tspan class="t">Fake</tspan><tspan x="775.0" dy="19">save it in the session,</tspan><tspan x="775.0" dy="19">build a matching reply</tspan></text>
-<path class="a" d="M890 278H958" marker-end="url(#m)"/>
-<rect class="b " x="960" y="240" width="230" height="76" rx="6"/><text class="" x="1075.0" y="273.5" text-anchor="middle"><tspan class="t">Fake reply</tspan><tspan x="1075.0" dy="19">nothing sent</tspan></text>
-<path class="a" d="M465 388H658" marker-end="url(#m)"/>
-<text class="n" x="478" y="378" text-anchor="start">any other change</text>
-<rect class="b refuse" x="660" y="350" width="230" height="76" rx="6"/><text class="refuse" x="775.0" y="383.5" text-anchor="middle"><tspan class="t">Refuse</tspan><tspan x="775.0" dy="19">send nothing</tspan></text>
-<path class="a" d="M890 388H958" marker-end="url(#m)"/>
-<rect class="b " x="960" y="350" width="230" height="76" rx="6"/><text class="" x="1075.0" y="383.5" text-anchor="middle"><tspan class="t">Error</tspan><tspan x="1075.0" dy="19">nothing sent</tspan></text>
-<path class="a" d="M335 270V468" marker-end="url(#m)"/>
-<text class="n" x="347" y="440" text-anchor="start">decision and reason</text>
-<rect class="b core" x="240" y="470" width="950" height="60" rx="6"/><text class="core" x="715.0" y="495.5" text-anchor="middle"><tspan class="t">Log and saved changes</tspan><tspan x="715.0" dy="19">one database per session</tspan></text>
+<rect class="b " x="20" y="40" width="250" height="100" rx="6"/><text class="" x="145.0" y="85.5" text-anchor="middle"><tspan class="t">Agent or person</tspan><tspan x="145.0" dy="19">terminal or browser</tspan></text>
+<path class="a" d="M270 76H448" marker-end="url(#m)"/>
+<text class="n" x="360.0" y="66" text-anchor="middle">every request</text>
+<path class="a" d="M450 102H272" marker-end="url(#m)"/>
+<text class="n" x="360.0" y="122" text-anchor="middle">reply</text>
+<rect class="b core" x="450" y="40" width="300" height="100" rx="6"/><text class="core" x="600.0" y="85.5" text-anchor="middle"><tspan class="t">AlmostNet</tspan><tspan x="600.0" dy="19">decides, replies and logs</tspan></text>
+<path class="a" d="M750 76H928" marker-end="url(#m)"/>
+<text class="n" x="840.0" y="66" text-anchor="middle">reads only</text>
+<path class="a" d="M930 102H752" marker-end="url(#m)"/>
+<text class="n" x="840.0" y="122" text-anchor="middle">real reply</text>
+<rect class="b real" x="930" y="40" width="250" height="100" rx="6"/><text class="real" x="1055.0" y="95" text-anchor="middle"><tspan class="t">Real internet</tspan></text>
+<path class="a" d="M560 140V228" marker-end="url(#m)"/>
+<text class="n" x="548" y="190" text-anchor="end">fake writes</text>
+<path class="a" d="M640 230V142" marker-end="url(#m)"/>
+<text class="n" x="652" y="190" text-anchor="start">added to later reads</text>
+<rect class="b fake" x="450" y="230" width="300" height="70" rx="6"/><text class="fake" x="600.0" y="260.5" text-anchor="middle"><tspan class="t">Saved changes</tspan><tspan x="600.0" dy="19">one copy per session</tspan></text>
 </svg></div>
-<p>A fake change shows up in later reads. After a fake pull request is opened, the pull request list is the real list with the fake one added.</p>
-
-<h2>What runs where</h2>
-<p>Each view on the demo page has its own Worker, and all of them share one session.</p>
-<div class="fig"><svg viewBox="0 0 1200 470" role="img" aria-label="The page talks to three Workers, which share one proxy">
-<defs><marker id="m" orient="auto" markerWidth="8" markerHeight="8" refX="7" refY="4"><path d="M0 0L8 4L0 8Z"/></marker></defs>
-<text class="n" x="115" y="22" text-anchor="middle">In your browser</text>
-<text class="n" x="440" y="22" text-anchor="middle">Cloudflare Workers</text>
-<text class="n" x="790" y="22" text-anchor="middle">Shared proxy</text>
-<text class="n" x="1105" y="22" text-anchor="middle">Outside</text>
-<rect class="b " x="10" y="40" width="210" height="90" rx="6"/><text class="" x="115.0" y="80.5" text-anchor="middle"><tspan class="t">Compare requests</tspan><tspan x="115.0" dy="19">one request, both replies</tspan></text>
-<rect class="b " x="10" y="200" width="210" height="90" rx="6"/><text class="" x="115.0" y="240.5" text-anchor="middle"><tspan class="t">Full terminal</tspan><tspan x="115.0" dy="19">two shells, side by side</tspan></text>
-<rect class="b " x="10" y="360" width="210" height="90" rx="6"/><text class="" x="115.0" y="400.5" text-anchor="middle"><tspan class="t">Browsers</tspan><tspan x="115.0" dy="19">two live browsers</tspan></text>
-<path class="a" d="M220 85H298" marker-end="url(#m)"/>
-<path class="a" d="M220 245H298" marker-end="url(#m)"/>
-<path class="a" d="M220 405H298" marker-end="url(#m)"/>
-<rect class="b " x="300" y="40" width="280" height="90" rx="6"/><text class="" x="440.0" y="80.5" text-anchor="middle"><tspan class="t">almostnet-demo</tspan><tspan x="440.0" dy="19">serves this page, checks your link</tspan></text>
-<rect class="b " x="300" y="200" width="280" height="90" rx="6"/><text class="" x="440.0" y="231" text-anchor="middle"><tspan class="t">almostnet-sandbox</tspan><tspan x="440.0" dy="19">two containers, no internet</tspan><tspan x="440.0" dy="19">except through this Worker</tspan></text>
-<rect class="b " x="300" y="360" width="280" height="90" rx="6"/><text class="" x="440.0" y="391" text-anchor="middle"><tspan class="t">almostnet-browser</tspan><tspan x="440.0" dy="19">two Browser Run browsers,</tspan><tspan x="440.0" dy="19">left one intercepted</tspan></text>
-<path class="a" d="M580 85H668" marker-end="url(#m)"/>
-<path class="a" d="M580 245H668" marker-end="url(#m)"/>
-<rect class="b core" x="670" y="40" width="240" height="250" rx="6"/><text class="core" x="790.0" y="132" text-anchor="middle"><tspan class="t">almostnet-core</tspan><tspan x="790.0" dy="19">decides and builds replies</tspan><tspan x="790.0" dy="19"></tspan><tspan x="790.0" dy="19">one database per session:</tspan><tspan x="790.0" dy="19">log, pull requests, comments</tspan></text>
-<path class="a" d="M910 165H1018" marker-end="url(#m)"/>
-<text class="n" x="964" y="155" text-anchor="middle">reads</text>
-<rect class="b real" x="1020" y="40" width="170" height="410" rx="6"/><text class="real" x="1105.0" y="231" text-anchor="middle"><tspan class="t">Real sites</tspan><tspan x="1105.0" dy="19">GitHub</tspan><tspan x="1105.0" dy="19">Wikipedia</tspan></text>
-<path class="a" d="M580 385H790V292" marker-end="url(#m)"/>
-<text class="n" x="600" y="376" text-anchor="start">pull requests</text>
-<path class="a" d="M580 425H1018" marker-end="url(#m)"/>
-<text class="n" x="800" y="445" text-anchor="middle">pages, read straight from GitHub</text>
-</svg></div>
-<ul>
-<li><b>Terminal.</b> The containers have no internet of their own, so every web request goes through <code>almostnet-sandbox</code>. GitHub and Wikipedia requests go on to <code>almostnet-core</code>. Other sites are read directly, and writes to them are refused.</li>
-<li><b>Browsers.</b> <code>almostnet-browser</code> pauses each request from the left browser and decides on it there, because GitHub’s pages need rewriting as well as its API. It gets the fake pull requests from <code>almostnet-core</code>. The right browser is not intercepted.</li>
-<li><b>Access.</b> The demo needs a private link, because it can run commands and send requests.</li>
+<p>AlmostNet makes one of four decisions about each request:</p>
+<ul class="plain">
+<li><span class="d pass">Passed</span> A read. The real reply comes back unchanged.</li>
+<li><span class="d edit">Edited</span> A read of something that was faked. The real reply comes back with the fake changes added.</li>
+<li><span class="d fake">Faked</span> A write we know how to copy. It is saved and answered, but never sent.</li>
+<li><span class="d refuse">Refused</span> Any other write. Nothing is sent.</li>
 </ul>
 
-<h2>Opening a fake pull request</h2>
-<ol>
-<li>The sandbox sends an ordinary <code>POST</code> to GitHub’s API.</li>
-<li><code>almostnet-core</code> reads the real branches and commits, builds the reply GitHub would give, and saves it in the session.</li>
-<li>The left side shows the pull request in the API, the terminal and GitHub’s own pages.</li>
-<li>The right side shows that it does not exist on real GitHub.</li>
-</ol>
+<h2>What runs where</h2>
+<p>Each box with an <code>almostnet-</code> name is a Cloudflare Worker.</p>
+<div class="fig"><svg viewBox="0 0 1200 310" role="img" aria-label="The demo page opens terminals and browsers. Both use the shared proxy, which reads the real sites. The browsers also read pages directly.">
+<defs><marker id="m" orient="auto" markerWidth="8" markerHeight="8" refX="7" refY="4"><path d="M0 0L8 4L0 8Z"/></marker></defs>
+<rect class="b " x="20" y="115" width="190" height="90" rx="6"/><text class="" x="115.0" y="155.5" text-anchor="middle"><tspan class="t">Demo page</tspan><tspan x="115.0" dy="19">almostnet-demo</tspan></text>
+<path class="a" d="M210 160H250"/>
+<path class="a" d="M250 75V245"/>
+<path class="a" d="M250 75H308" marker-end="url(#m)"/>
+<path class="a" d="M250 245H308" marker-end="url(#m)"/>
+<rect class="b " x="310" y="30" width="260" height="90" rx="6"/><text class="" x="440.0" y="70.5" text-anchor="middle"><tspan class="t">Terminals</tspan><tspan x="440.0" dy="19">almostnet-sandbox</tspan></text>
+<rect class="b " x="310" y="200" width="260" height="90" rx="6"/><text class="" x="440.0" y="240.5" text-anchor="middle"><tspan class="t">Browsers</tspan><tspan x="440.0" dy="19">almostnet-browser</tspan></text>
+<path class="a" d="M570 75H668" marker-end="url(#m)"/>
+<path class="a" d="M570 225H790V122" marker-end="url(#m)"/>
+<text class="n" x="600" y="215" text-anchor="start">pull requests</text>
+<rect class="b core" x="670" y="30" width="240" height="90" rx="6"/><text class="core" x="790.0" y="70.5" text-anchor="middle"><tspan class="t">Proxy and database</tspan><tspan x="790.0" dy="19">almostnet-core</tspan></text>
+<rect class="b real" x="1010" y="30" width="170" height="260" rx="6"/><text class="real" x="1095.0" y="146" text-anchor="middle"><tspan class="t">Real sites</tspan><tspan x="1095.0" dy="19">GitHub</tspan><tspan x="1095.0" dy="19">Wikipedia</tspan></text>
+<path class="a" d="M910 75H1008" marker-end="url(#m)"/>
+<text class="n" x="959" y="65" text-anchor="middle">reads</text>
+<path class="a" d="M570 265H1008" marker-end="url(#m)"/>
+<text class="n" x="790" y="285" text-anchor="middle">page reads</text>
+</svg></div>
+<ul>
+<li><b>Terminals.</b> Two containers with no internet of their own. Every web request goes through <code>almostnet-sandbox</code>, which passes GitHub and Wikipedia requests to the proxy. Other sites are read directly, and writes to them are refused.</li>
+<li><b>Browsers.</b> Two live browsers. The left one’s requests are paused and decided on before they leave, and its fake pull requests come from the proxy. The right one is not intercepted.</li>
+</ul>
 
 <h2>What is built</h2>
 <div class="fig"><table>

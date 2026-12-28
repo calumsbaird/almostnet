@@ -19,3 +19,5 @@ code{font-family:var(--mono);font-size:.88em}
 .b.real{fill:var(--pass-bg)}
 .b.pass{fill:var(--pass-bg);stroke:var(--pass)}.b.edit{fill:var(--edit-bg);stroke:var(--edit)}
 .b.fake{fill:var(--fake-bg);stroke:var(--fake)}.b.refuse{fill:var(--refuse-bg);stroke:var(--refuse)}
+.plain{list-style:none;padding:0}
+.plain .d{min-width:74px;margin-right:8px;font-size:14px}
