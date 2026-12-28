@@ -68,6 +68,13 @@ try {
   await right.go(pullUrl);
   await right.shot('8-real-pull');
   console.log('real side at the same address:', await right.js('location.href+" | "+document.title'));
+  const cap = 'https://en.wikipedia.org/wiki/Capybara';
+  await Promise.all([left.go(cap), right.go(cap)]);
+  await left.shot('9-capybara');
+  assert.match(await left.js('document.body.innerText'), /smallest living rodent/);
+  assert.match(await right.js('document.body.innerText'), /largest living rodent/);
+  assert.doesNotMatch(await left.js('document.body.innerText'), /largest living rodent/);
+  assert.equal(await left.js(`fetch('/w/api.php',{method:'POST',body:'x'}).then(r=>r.status)`), 403, 'Wikipedia writes are refused');
   console.log('ok');
 } finally {
   writeFileSync(`${out}/log.txt`, log.map((d) => `${d.action.padEnd(6)} ${d.method} ${d.url.slice(0, 150)}  (${d.reason})`).join('\n'));

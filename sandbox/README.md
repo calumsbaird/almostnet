@@ -14,6 +14,8 @@ GitHub and Wikipedia requests go to the core (`CORE` binding). For other sites, 
 Bind the `Embed` entrypoint (`{ "binding": "SANDBOX", "service": "almostnet-sandbox", "entrypoint": "Embed" }`) and call
 `await env.SANDBOX.url(sessionId, hours)` on the server. Use the result as an iframe `src`. Only do this for visitors who have passed an access check, because the link opens a shell.
 
+These links hide the terminal's own buttons and log. To run a command from the page at `https://almostnet.csbaird.com`, post `{ type: "run", command: "..." }` to the iframe. It waits until both shells are ready. Messages from other origins are ignored.
+
 ## Deployment
 
 It was deployed through the Cloudflare API, not Wrangler. `shell.py` and `page.html` are uploaded as the modules `shell.py.js` and `page.html.js`, each `export default "<file contents>"`.
