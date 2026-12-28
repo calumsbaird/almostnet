@@ -64,7 +64,10 @@ const type = async (command) => {
 async function startBrowsers(url) {
   for (const id of ["left", "right"]) $(id).replaceChildren(el("p", "note", "Starting a browser"));
   try {
-    const started = await api("browser/start", { url });
+    // Ask for pages that fit the pane. The browser's own toolbar and margins take up the rest.
+    const { width, height } = $("left").getBoundingClientRect();
+    const fit = (size, min, max) => Math.round(Math.min(max, Math.max(min, size)));
+    const started = await api("browser/start", { url, width: fit(width - 32, 320, 1920), height: fit(height - 109, 240, 1200) });
     for (const [id, title] of [["left", "Browser through AlmostNet"], ["right", "Real browser"]]) {
       const frame = el("iframe");
       frame.title = title;
@@ -162,7 +165,9 @@ async function refresh() {
   $("entries").replaceChildren(...rows.map((x) => {
     const tr = el("tr"), d = el("td");
     d.append(el("span", `d ${x.decision}`, LABEL[x.decision] ?? x.decision));
-    tr.append(d, el("td", "", x.method), el("td", "", x.url), el("td", "", x.reason));
+    const url = el("td", "", x.url);
+    url.title = x.url;
+    tr.append(d, el("td", "", x.method), url, el("td", "", x.reason));
     return tr;
   }));
   $("counts").textContent = Object.entries(LABEL)
