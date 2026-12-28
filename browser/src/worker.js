@@ -1,5 +1,5 @@
 // Runs the two browsers on Cloudflare Browser Run and hands out Live View links to embed.
-//   POST /start {session, url}  -> {left, right, minutes}
+//   POST /start {session, url, width, height}  -> {left, right, minutes}
 //   POST /open  {session, url}  -> sends both browsers to url
 //   GET  /log?session=          -> what was done with each request from the left browser
 //   POST /stop  {session}
@@ -10,8 +10,11 @@ import { Cdp, intercept } from './intercept.js';
 import { newState, addPull } from './github.js';
 
 const MINUTES = 30;
-const HOSTS = ['github.com', '*.github.com', '*.githubassets.com', '*.githubusercontent.com'];
+const HOSTS = ['github.com', '*.github.com', '*.githubassets.com', '*.githubusercontent.com', '*.wikipedia.org', '*.wikimedia.org'];
 const DEFAULT_URL = 'https://github.com/calumsbaird/almostnet-demoapp/pulls';
+// Optional page size in pixels, so the page fills the pane it is shown in.
+// Live View draws it at full size: use the iframe's width less 32 and height less 109.
+const size = ({ width, height }) => (+width >= 320 && +width <= 1920 && +height >= 240 && +height <= 1200 ? { width: Math.round(+width), height: Math.round(+height) } : undefined);
 const json = (value, status = 200) => Response.json(value, { status });
 
 export default {
@@ -21,15 +24,16 @@ export default {
     if (!env.ALMOSTNET_KEY || key !== env.ALMOSTNET_KEY) return json({ error: 'Missing or wrong key' }, 401);
     const input = request.method === 'POST' ? await request.json().catch(() => ({})) : Object.fromEntries(url.searchParams);
     if (typeof input.session !== 'string' || !input.session) return json({ error: 'session is required' }, 400);
-    if (input.url && !/^https:\/\/github\.com\//.test(input.url)) return json({ error: 'url must be on https://github.com/' }, 400);
+    if (input.url && !/^https:\/\/(github\.com|en\.wikipedia\.org)\//.test(input.url)) return json({ error: 'url must be on https://github.com/ or https://en.wikipedia.org/' }, 400);
     const pair = env.PAIRS.get(env.PAIRS.idFromName(input.session));
     try {
       switch (`${request.method} ${url.pathname}`) {
-        case 'POST /start': return json(await pair.start(input.session, input.url || DEFAULT_URL));
+        case 'POST /start': return json(await pair.start(input.session, input.url || DEFAULT_URL, size(input)));
         case 'POST /open': return json(await pair.open(input.url || DEFAULT_URL));
         case 'POST /stop': return json(await pair.stop());
         case 'GET /log': return json(await pair.log());
-        case 'GET /': return new Response(page(await pair.start(input.session, input.url || DEFAULT_URL)), { headers: { 'content-type': 'text/html; charset=utf-8', 'referrer-policy': 'no-referrer' } });
+        case 'GET /': if (!size(input)) return new Response(measure, { headers: { 'content-type': 'text/html; charset=utf-8', 'referrer-policy': 'no-referrer' } });
+          return new Response(page(await pair.start(input.session, input.url || DEFAULT_URL, size(input))), { headers: { 'content-type': 'text/html; charset=utf-8', 'referrer-policy': 'no-referrer' } });
         default: return json({ error: 'Not found' }, 404);
       }
     } catch (error) {
@@ -38,6 +42,9 @@ export default {
   },
 };
 
+// Finds how big each pane is, less Live View's own margins and toolbar, then loads the page at that size.
+const measure = `<!doctype html><script>const u=new URL(location);u.searchParams.set('width',Math.min(1920,Math.max(320,Math.floor(innerWidth/2)-36)));u.searchParams.set('height',Math.min(1200,Math.max(240,innerHeight-142)));location.replace(u)</script>`;
+
 const page = ({ left, right }) => `<!doctype html><meta charset="utf-8"><title>AlmostNet browsers</title>
 <style>body{margin:0;display:grid;grid-template:auto 1fr/1fr 1fr;height:100vh;gap:0 8px;font:14px system-ui}b{padding:8px}iframe{width:100%;height:100%;border:0}</style>
 <b>Through AlmostNet</b><b>Real internet</b><iframe src="${left}" title="Through AlmostNet"></iframe><iframe src="${right}" title="Real internet"></iframe>`;
@@ -45,7 +52,7 @@ const page = ({ left, right }) => `<!doctype html><meta charset="utf-8"><title>A
 export class Pair extends DurableObject {
   entries = [];
 
-  async start(session, url) {
+  async start(session, url, viewport) {
     await this.stop();
     this.template ||= await fetch(this.env.TEMPLATE_URL).then((r) => { if (!r.ok) throw new Error(`page template: ${r.status}`); return r.text(); });
     this.entries = [];
@@ -53,13 +60,18 @@ export class Pair extends DurableObject {
     const [left, right] = await Promise.all([this.launch(), this.launch()]);
     this.left = left;
     this.right = right;
+    this.viewport = viewport;
     await this.ctx.storage.put('sessions', [left.id, right.id]);
     await this.ctx.storage.setAlarm(Date.now() + 20_000);
     // If the interception drops, close the browser rather than leave it on the open internet.
     left.socket.addEventListener('close', () => this.env.BROWSER.closeSession(left.id).catch(() => {}));
     await intercept(left.cdp, {
       state: this.shared(session), template: this.template,
-      onDecision: (d) => { this.entries.unshift({ at: new Date().toISOString(), ...d }); this.entries.length = Math.min(this.entries.length, 500); },
+      onDecision: (d) => {
+        // Hundreds of page assets would push the useful entries out of the log.
+        if (d.action === 'real' && ['Script', 'Stylesheet', 'Image', 'Font'].includes(d.type)) return;
+        this.entries.unshift({ at: new Date().toISOString(), ...d }); this.entries.length = Math.min(this.entries.length, 500);
+      },
     });
     await this.open(url);
     const [l, r] = await Promise.all([left, right].map((b) => this.env.BROWSER.getLiveView(b.id, { mode: 'full', expiresInMs: 600_000 })));
@@ -80,7 +92,14 @@ export class Pair extends DurableObject {
       if (!b.page) {
         const { targetInfos } = await b.cdp.send('Target.getTargets');
         const target = targetInfos.find((t) => t.type === 'page') || await b.cdp.send('Target.createTarget', { url: 'about:blank' });
+        // The same as closing Wikipedia's donation banner, which otherwise covers the article.
+        const closed = encodeURIComponent(JSON.stringify({ v: 1, created: Math.floor(Date.now() / 1000), reason: 'close' }));
+        await b.cdp.send('Storage.setCookies', { cookies: [{ name: 'centralnotice_hide_fundraising', value: closed, domain: '.wikipedia.org', path: '/' }] });
         b.page = (await b.cdp.send('Target.attachToTarget', { targetId: target.targetId, flatten: true })).sessionId;
+      }
+      if (this.viewport && !b.sized) {
+        await b.cdp.send('Emulation.setDeviceMetricsOverride', { ...this.viewport, deviceScaleFactor: 1, mobile: false }, b.page);
+        b.sized = true;
       }
       await b.cdp.send('Page.navigate', { url }, b.page);
     }));

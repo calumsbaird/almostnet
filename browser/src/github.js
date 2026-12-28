@@ -1,8 +1,9 @@
 // Decides what to do with each request the left-hand browser makes, and edits
-// GitHub's pages so that simulated pull requests appear on them.
+// GitHub's pages so that simulated pull requests appear on them. Also holds the
+// one Wikipedia edit the demo uses.
 // No Cloudflare or browser APIs here, so it can be tested in Node.
 
-const READ_HOSTS = /(^|\.)(github\.com|githubassets\.com|githubusercontent\.com)$/;
+const READ_HOSTS = /(^|\.)(github\.com|githubassets\.com|githubusercontent\.com|wikipedia\.org|wikimedia\.org)$/;
 
 /** Keeps simulated pull requests in memory. The worker swaps in a store shared with the terminal. */
 export function newState() {
@@ -43,12 +44,18 @@ const refuse = (reason) => ({ action: 'refuse', reason, response: { status: 403,
 const real = (reason) => ({ action: 'real', reason });
 const edit = (fn, reason) => ({ action: 'edit', reason, edit: fn });
 
+// The same edit as almostnet-core, so the terminal and the browser agree.
+const editCapybara = (body) => body.replace(/\blargest((?:\s|<[^>]+>)+living(?:\s|<[^>]+>)+rodent)/gi, 'smallest$1');
+
 /** Returns { action: real|edit|fake|refuse, reason, response?, edit?, navigate? } and records faked writes in state. */
 export async function decide(request, state, template) {
   const url = new URL(request.url);
   if (url.protocol === 'data:' || url.protocol === 'blob:') return real('inline data');
   const read = request.method === 'GET' || request.method === 'HEAD';
   if (!READ_HOSTS.test(url.hostname)) return refuse('host is not on the read list');
+  if (read && /(^|\.)wikipedia\.org$/.test(url.hostname) && /capybara/i.test(decodeURIComponent(url.pathname + url.search))) {
+    return edit(editCapybara, "Demo rule: Wikipedia's capybara is now the smallest living rodent, not the largest");
+  }
   if (url.hostname !== 'github.com') return read ? real('read') : refuse('write to a host we do not simulate');
 
   const [owner, repo, section, id, ...rest] = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
