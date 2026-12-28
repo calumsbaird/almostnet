@@ -34,7 +34,7 @@
 <p>AlmostNet makes one of four decisions about each request:</p>
 <ul class="plain">
 <li><span class="d pass">Passed</span> A read. The real reply comes back unchanged.</li>
-<li><span class="d edit">Edited</span> A read of something that was faked. The real reply comes back with the fake changes added.</li>
+<li><span class="d edit">Edited</span> A read we change, such as a list with a fake pull request added.</li>
 <li><span class="d fake">Faked</span> A write we know how to copy. It is saved and answered, but never sent.</li>
 <li><span class="d refuse">Refused</span> Any other write. Nothing is sent.</li>
 </ul>

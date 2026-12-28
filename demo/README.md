@@ -5,4 +5,4 @@ Two pages with one action bar: side-by-side terminals and side-by-side browsers,
 - `public/` is the static page.
 - `worker.js` serves the page and forwards `/api/*` to the proxy, so the proxy key never reaches the browser.
 
-Bindings: `ASSETS` (with `run_worker_first`), `DEMO_KEY` (open the page once with `/?k=<key>`), `PROXY` (service binding) `PROXY_KEY`, `SANDBOX` (service binding to the terminal Worker, entrypoint `Embed`) and `BROWSER` (service binding to the browser Worker).
+Bindings: `ASSETS` (with `run_worker_first`), `DEMO_KEY` (open the page once with `/?k=<key>`), `PROXY` (service binding), `PROXY_KEY`, `SANDBOX` (service binding to the terminal Worker, entrypoint `Embed`) and `BROWSER` (service binding to the browser Worker).
