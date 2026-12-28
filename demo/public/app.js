@@ -1,6 +1,5 @@
 import { parse } from "/shell.js";
 import { diff } from "/diff.js";
-import { sample } from "/sample.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => {
@@ -12,16 +11,15 @@ const el = (tag, cls, text) => {
 
 const PULLS = "https://api.github.com/repos/calumsbaird/almostnet-demoapp/pulls";
 const PRESETS = [
-  ["Read Wikipedia", "curl -s https://en.wikipedia.org/api/rest_v1/page/summary/Llama"],
+  ["Read Wikipedia", "curl -s https://en.wikipedia.org/wiki/Capybara | sed 's/<[^>]*>//g' | grep 'living rodent'"],
   ["List pull requests", `curl -s ${PULLS} | jq '.[].title'`],
-  ["Open a pull request", `curl -s -X POST ${PULLS} -d '{"title":"Add a dark theme","head":"demo-change","base":"master","body":"Opened from the sandbox"}'`],
+  ["Open a pull request", `curl -s -X POST ${PULLS} -d '{"title":"Add a dark theme","head":"claude/project-thread-wwchbw","base":"master","body":"Opened from the sandbox"}'`],
   ["Try to delete the repo", "curl -s -X DELETE https://api.github.com/repos/calumsbaird/almostnet-demoapp"],
 ];
 const LABEL = { pass: "Passed", edit: "Edited", fake: "Faked", refuse: "Refused" };
 const NOT_SENT = "Not sent. The real site never received this request.";
 const MAX_LINES = 60;
 
-let live = false;
 let busy = false;
 let last = null;
 const history = [];
@@ -30,7 +28,6 @@ let cursor = 0;
 const session = sessionStorage.session ||= crypto.randomUUID();
 
 async function api(path, input) {
-  if (!live) return sample(path, input);
   const get = path === "log" || path === "state";
   const res = await fetch(`/api/${path}${get ? `?session=${session}` : ""}`, get ? {} : {
     method: "POST",
@@ -46,12 +43,19 @@ const pretty = (body) => {
   try { return JSON.stringify(JSON.parse(body), null, 2); } catch { return body; }
 };
 const output = (res, filters) => {
+  if (res.bodyEncoding === "base64") return "(binary reply, not shown)";
   const text = pretty(res.body ?? "");
+  // An error reply is shown whole, so a filter cannot hide it.
+  if (res.status >= 400) return text;
   try { return filters.reduce((t, f) => f(t), text); }
   catch (e) { return `${e.message}\n${text}`; }
 };
 
+// Pages often put a whole paragraph of markup on one line, so shorten the unchanged parts.
+const clip = (text) => (text.length > 700 ? `${text.slice(0, 200)} … ${text.slice(-400)}` : text);
+
 function renderLines(lines, decision) {
+  if (lines.every((l) => !l.parts.some((p) => p.text))) return "";
   const pre = el("pre");
   const kind = decision === "fake" ? "fake" : "edit";
   // In long output, show the changed lines and hide the identical ones.
@@ -71,7 +75,7 @@ function renderLines(lines, decision) {
       if (!all && ((show && !show.has(i)) || printed >= MAX_LINES)) { hidden++; return; }
       flush();
       printed++;
-      for (const p of l.parts) pre.append(p.changed && p.text ? el("mark", kind, p.text) : p.text);
+      for (const p of l.parts) pre.append(p.changed && p.text ? el("mark", kind, p.text) : all ? p.text : clip(p.text));
       pre.append("\n");
     });
     flush();
@@ -180,7 +184,7 @@ function renderPages() {
 async function refresh() {
   try {
     const [log, state] = await Promise.all([api("log"), api("state")]);
-    const rows = Array.isArray(log) ? log : log.entries ?? log.log ?? [];
+    const rows = log.entries;
     $("log").replaceChildren(...rows.map((x) => {
       const tr = el("tr"), d = el("td");
       d.append(el("span", `d ${x.decision}`, LABEL[x.decision] ?? x.decision));
@@ -190,9 +194,10 @@ async function refresh() {
     $("counts").textContent = Object.entries(LABEL)
       .map(([k, v]) => [rows.filter((x) => x.decision === k).length, v.toLowerCase()])
       .filter(([n]) => n).map((p) => p.join(" ")).join(", ");
-    const scroller = $("log").closest(".rows");
-    scroller.scrollTop = scroller.scrollHeight;
+    $("log").closest(".rows").scrollTop = 0;
     renderState(state);
+    $("mode").textContent = "Live";
+    $("mode").className = "mode";
   } catch (e) {
     $("mode").textContent = e.message;
     $("mode").className = "mode error";
@@ -200,7 +205,7 @@ async function refresh() {
 }
 
 function renderState(state) {
-  const groups = Object.entries(state?.state ?? state ?? {}).filter(([, v]) => Array.isArray(v) && v.length);
+  const groups = Object.entries(state).filter(([, v]) => Array.isArray(v) && v.length);
   $("state").replaceChildren();
   if (!groups.length) return $("state").append(el("p", "note", "No fake changes saved yet. Open a pull request to add one."));
   for (const [name, items] of groups) {
@@ -211,7 +216,7 @@ function renderState(state) {
 
 function clear() {
   last = null;
-  $("left").replaceChildren(el("div", "note", "Pick a command above, or type your own. Try curl with grep, head or jq."));
+  $("left").replaceChildren(el("div", "note", "Pick a command above, or type your own. Try curl with grep, head, sed or jq."));
   $("right").replaceChildren(el("div", "note", "The same command, run for real, shows here."));
   renderPages();
 }
@@ -248,7 +253,7 @@ $("reset").onclick = async () => {
 
 document.body.classList.add("hl");
 clear();
-live = (await (await fetch("/api/config")).json()).live;
-$("mode").textContent = live ? "Live" : "Sample data, not connected yet";
-$("mode").className = live ? "mode" : "mode sample";
-await refresh();
+const { live } = await (await fetch("/api/config")).json();
+$("mode").textContent = live ? "Live" : "Not connected";
+$("mode").className = live ? "mode" : "mode error";
+if (live) await refresh();

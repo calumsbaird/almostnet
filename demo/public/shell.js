@@ -1,4 +1,4 @@
-// A small command line: curl, optionally piped into grep, head or jq paths.
+// A small command line: curl, optionally piped into grep, head, sed or jq paths.
 
 export function tokenize(line) {
   const out = [];
@@ -24,7 +24,7 @@ export function parse(line) {
   const stages = [[]];
   for (const t of tokenize(line)) t.pipe ? stages.push([]) : stages.at(-1).push(t);
   const [curl, ...filters] = stages;
-  if (curl[0] !== "curl") throw new Error(`${curl[0] || "that"}: this prompt only runs curl, with grep, head or jq after a pipe`);
+  if (curl[0] !== "curl") throw new Error(`${curl[0] || "that"}: this prompt only runs curl, with grep, head, sed or jq after a pipe`);
   return { request: parseCurl(curl.slice(1)), filters: filters.map(parseFilter) };
 }
 
@@ -72,13 +72,19 @@ function parseFilter([name, ...args]) {
     if (flags.includes("o")) return (t) => [...t.matchAll(new RegExp(re, re.flags + "g"))].map((m) => m[0]).join("\n");
     return (t) => t.split("\n").filter((l) => re.test(l)).join("\n");
   }
+  if (name === "sed") {
+    const m = args[0]?.match(/^s(.)(.*?)\1(.*?)\1(g?)$/);
+    if (!m) throw new Error("sed: only s/find/replace/ works here");
+    const re = new RegExp(m[2], m[4]);
+    return (t) => t.split("\n").map((l) => l.replace(re, () => m[3])).join("\n");
+  }
   if (name === "jq") {
     const raw = args.includes("-r");
     const path = args.find((a) => !a.startsWith("-")) || ".";
     return (t) => jq(JSON.parse(t), path)
       .map((v) => (raw && typeof v === "string" ? v : JSON.stringify(v, null, 2) ?? "null")).join("\n");
   }
-  throw new Error(`${name || "|"}: only grep, head and jq work after a pipe`);
+  throw new Error(`${name || "|"}: only grep, head, sed and jq work after a pipe`);
 }
 
 function jq(value, path) {

@@ -3,7 +3,6 @@
 //
 // Bindings: ASSETS (static files), DEMO_KEY (link key for this page),
 // PROXY (service binding to the proxy Worker) and PROXY_KEY.
-// Without PROXY the page falls back to labelled sample data.
 
 const ROUTES = {
   "/api/fetch": "POST",
