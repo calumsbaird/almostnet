@@ -13,9 +13,11 @@
   <div class="tabs" id="modes">
     <button data-mode="compare" aria-pressed="true">Compare requests</button>
     <button data-mode="shell" aria-pressed="false">Full terminal</button>
+    <button data-mode="browsers" aria-pressed="false">Browsers</button>
   </div>
   <div class="spacer"></div>
   <label class="switch"><input type="checkbox" id="hl" checked> Highlight what’s different</label>
+  <a href="/docs">Docs</a>
   <button id="reset">Reset</button>
 </header>
 
@@ -55,6 +57,17 @@
   </section>
 </main>
 <section class="pane embed" id="shell" aria-label="Full terminal" hidden></section>
+<section class="pane embed" id="browsers" aria-label="Browsers" hidden>
+  <form id="go">
+    <input id="page" aria-label="Address for both browsers" value="https://github.com/calumsbaird/almostnet-demoapp/pulls" spellcheck="false">
+    <button>Go in both</button>
+    <button type="button" id="openpr">Open a pull request</button>
+  </form>
+  <div class="frames">
+    <div><h2>Through AlmostNet</h2><div class="frame" id="lframe"></div></div>
+    <div><h2>The real internet</h2><div class="frame" id="rframe"></div></div>
+  </div>
+</section>
 
 <section class="log" aria-labelledby="logt">
   <div class="bar"><h2 id="logt">Request log</h2><span id="counts"></span></div>

@@ -10,10 +10,11 @@ const el = (tag, cls, text) => {
 };
 
 const PULLS = "https://api.github.com/repos/calumsbaird/almostnet-demoapp/pulls";
+const NEW_PULL = { title: "Add a dark theme", head: "claude/project-thread-wwchbw", base: "master", body: "Opened from the sandbox" };
 const PRESETS = [
   ["Read Wikipedia", "curl -s https://en.wikipedia.org/wiki/Capybara | sed 's/<[^>]*>//g' | grep 'living rodent'"],
   ["List pull requests", `curl -s ${PULLS} | jq '.[].title'`],
-  ["Open a pull request", `curl -s -X POST ${PULLS} -d '{"title":"Add a dark theme","head":"claude/project-thread-wwchbw","base":"master","body":"Opened from the sandbox"}' | jq .html_url`],
+  ["Open a pull request", `curl -s -X POST ${PULLS} -d '${JSON.stringify(NEW_PULL)}' | jq .html_url`],
   ["Try to delete the repo", "curl -s -X DELETE https://api.github.com/repos/calumsbaird/almostnet-demoapp"],
 ];
 const LABEL = { pass: "Passed", edit: "Edited", fake: "Faked", refuse: "Refused" };
@@ -23,6 +24,7 @@ const missing = (request) => (request.method === "GET"
 const MAX_LINES = 60;
 
 let busy = false;
+let browsing = false;
 let last = null;
 const history = [];
 let cursor = 0;
@@ -30,7 +32,7 @@ let cursor = 0;
 const session = sessionStorage.session ||= crypto.randomUUID();
 
 async function api(path, input) {
-  const get = path === "log" || path === "state";
+  const get = ["log", "state", "browser/log"].includes(path);
   const res = await fetch(`/api/${path}${get ? `?session=${session}` : ""}`, get ? {} : {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -185,8 +187,14 @@ function renderPages() {
 
 async function refresh() {
   try {
-    const [log, state] = await Promise.all([api("log"), api("state")]);
-    const rows = log.entries;
+    const [log, state, pages] = await Promise.all([
+      api("log"), api("state"), browsing ? api("browser/log") : { entries: [] },
+    ]);
+    // The browsers keep their own log. Leave out the files a page loads for itself.
+    const visits = pages.entries
+      .filter((x) => !["Script", "Stylesheet", "Image", "Font"].includes(x.type) && !x.url.includes("collector.github.com"))
+      .map((x) => ({ ...x, decision: x.action === "real" ? "pass" : x.action }));
+    const rows = [...log.entries, ...visits].sort((a, b) => new Date(b.at) - new Date(a.at));
     $("log").replaceChildren(...rows.map((x) => {
       const tr = el("tr"), d = el("td");
       d.append(el("span", `d ${x.decision}`, LABEL[x.decision] ?? x.decision));
@@ -241,11 +249,48 @@ $("modes").onclick = (e) => {
   for (const b of $("modes").children) b.setAttribute("aria-pressed", b.dataset.mode === mode);
   $("compare").hidden = $("presets").hidden = mode !== "compare";
   $("shell").hidden = mode !== "shell";
+  $("browsers").hidden = mode !== "browsers";
   clearInterval(poll);
   if (mode === "compare") return;
   poll = setInterval(refresh, 3000);
-  if (!$("shell").children.length) openShell();
+  if (mode === "shell" && !$("shell").children.length) openShell();
+  if (mode === "browsers" && !browsing) openBrowsers();
 };
+
+async function openBrowsers() {
+  const say = (text) => ["lframe", "rframe"].forEach((id) => $(id).replaceChildren(el("p", "note", text)));
+  say("Starting a browser");
+  try {
+    const { left, right } = await api("browser/start", { url: $("page").value });
+    for (const [id, src, title] of [["lframe", left, "Browser through AlmostNet"], ["rframe", right, "Real browser"]]) {
+      const frame = el("iframe");
+      frame.title = title;
+      frame.src = src;
+      $(id).replaceChildren(frame);
+    }
+    browsing = true;
+  } catch (e) { say(`${e.message} Press “Go in both” to try again.`); }
+}
+$("go").onsubmit = async (e) => {
+  e.preventDefault();
+  if (!browsing) return openBrowsers();
+  // The browsers close by themselves after 30 minutes, so start again if they have gone.
+  try { await api("browser/open", { url: $("page").value }); } catch { browsing = false; await openBrowsers(); }
+};
+$("openpr").onclick = async () => {
+  $("openpr").disabled = true;
+  try {
+    const { proxied } = await api("fetch", { url: PULLS, method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(NEW_PULL) });
+    const pull = JSON.parse(proxied.body);
+    // A second click finds the pull request already open, so just show the list.
+    $("page").value = pull.html_url ?? "https://github.com/calumsbaird/almostnet-demoapp/pulls";
+    $("go").requestSubmit();
+  } catch (e) { $("mode").textContent = e.message; $("mode").className = "mode error"; }
+  $("openpr").disabled = false;
+};
+addEventListener("pagehide", () => {
+  if (browsing) navigator.sendBeacon("/api/browser/stop", JSON.stringify({ session }));
+});
 async function openShell() {
   $("shell").replaceChildren(el("p", "note", "Starting two shells. The first start takes about 15 seconds."));
   try {
@@ -278,6 +323,10 @@ $("reset").onclick = async () => {
   try { await api("reset", {}); } catch (e) { $("mode").textContent = e.message; }
   clear();
   await refresh();
+  if (browsing) {
+    $("page").value = "https://github.com/calumsbaird/almostnet-demoapp/pulls";
+    $("go").requestSubmit();
+  }
 };
 
 document.body.classList.add("hl");
