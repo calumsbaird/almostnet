@@ -26,3 +26,22 @@ code path that forwards a client request, so a push cannot reach GitHub.
 - **Any push is accepted**, without a login. Real GitHub asks for one and rejects people without write access.
 - **The mirror is copied once.** Commits made on real GitHub afterwards do not appear.
 - **Git LFS** and GitHub's web pages and API are not handled; they get a 403.
+
+## Cloudflare Artifacts as the local copy
+
+This also worked on 2026-12-28, tested by hand rather than by `test.sh`. The demo repo was imported into
+Artifacts, and a proxy rewrote these requests instead of answering them from a mirror:
+
+```
+https://github.com/<owner>/<repo>.git/<service>
+  -> https://<account>.artifacts.cloudflare.net/git/<namespace>/<repo>.git/<service>
+     with the header "Authorization: Bearer <repo token>"
+```
+
+Clone, push to a new branch, second clone and fetch all worked, and real GitHub's branches did not change.
+The sandbox never sees the token, because the proxy adds it.
+
+- The import copied only the default branch. Other branches have to be added separately.
+- [Limits](https://developers.cloudflare.com/artifacts/platform/limits/) on the free plan: 32 MB per repo,
+  100 MB in total, 1,000 operations a day.
+- Not tested: doing the rewrite in a Worker, with a Cloudflare sandbox's traffic.
