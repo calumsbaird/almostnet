@@ -10,15 +10,14 @@ const REPO = "calumsbaird/almostnet-demoapp";
 const API = `https://api.github.com/repos/${REPO}`;
 const PULLS_PAGE = `https://github.com/${REPO}/pulls`;
 const CAPYBARA = "https://en.wikipedia.org/wiki/Capybara";
-const NEW_PULL = JSON.stringify({ title: "Add a dark theme", head: "claude/project-thread-wwchbw", base: "master", body: "Opened from the sandbox" });
+const NEW_PULL = JSON.stringify({ title: "Add a tea timer", head: "claude/project-thread-wwchbw", base: "master" });
 const LABEL = { pass: "Passed", edit: "Edited", fake: "Faked", refuse: "Refused" };
 
 // What each button types into the two shells.
 const COMMANDS = {
-  wikipedia: `curl -s ${CAPYBARA} | sed 's/<[^>]*>//g' | grep 'living rodent'`,
-  list: `curl -s ${API}/pulls | python3 -c 'import json,sys; print([p["title"] for p in json.load(sys.stdin)])'`,
-  open: `curl -s -X POST ${API}/pulls -d '${NEW_PULL}' | grep -E '^  "(html_url|title|message)"|not sent'`,
-  delete: `curl -s -X DELETE ${API}`,
+  wikipedia: `curl -s ${CAPYBARA} | sed 's/<[^>]*>//g' | grep --color -E '(smallest|largest) living rodent'`,
+  list: `curl -s ${API}/pulls | grep -oE '"(number|title)": *[^,]+'`,
+  open: `curl -s ${API}/pulls -d '${NEW_PULL}' | head -5`,
 };
 
 const session = sessionStorage.session ||= crypto.randomUUID();
@@ -35,9 +34,6 @@ async function api(path, input) {
   if (!res.ok) throw new Error(`The proxy answered ${res.status}: ${text.slice(0, 200)}`);
   return JSON.parse(text);
 }
-const github = (method, path, body) => api("fetch", {
-  method, url: API + path, headers: { "content-type": "application/json" }, body,
-});
 
 // ---- Terminals: one frame holding two real shells, each command goes to both.
 
@@ -94,12 +90,12 @@ const BROWSE = {
   wikipedia: () => visit(CAPYBARA),
   list: () => visit(PULLS_PAGE),
   async open() {
-    const { proxied } = await github("POST", "/pulls", NEW_PULL);
+    const { proxied } = await api("fetch", {
+      method: "POST", url: `${API}/pulls`, headers: { "content-type": "application/json" }, body: NEW_PULL,
+    });
     // Pressed twice, GitHub's reply is that the pull request exists, so show the list.
     await visit(JSON.parse(proxied.body).html_url ?? PULLS_PAGE);
   },
-  // A web page has no single request for this, so send the API call and show it in the log.
-  delete: () => github("DELETE", ""),
 };
 
 // ---- Pages, buttons and the log
@@ -112,6 +108,7 @@ async function attempt(work) {
 }
 function show() {
   for (const id of ["terminals", "browsers"]) $(id).hidden = id !== page();
+  $("go").hidden = page() !== "browsers";
   for (const a of $("pages").children) {
     if (a.hash === `#${page()}`) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
@@ -130,12 +127,12 @@ $("actions").onclick = async (e) => {
   button.disabled = true;
   await attempt(() => (page() === "terminals" ? type(COMMANDS[action]) : BROWSE[action]()));
   button.disabled = false;
-  if (action === "delete") panel("log");
   await refresh();
 };
 $("go").onsubmit = (e) => { e.preventDefault(); attempt(() => visit($("address").value)); };
 $("reset").onclick = () => attempt(async () => {
   await api("reset", {});
+  cleared = latest;
   if (shells) await type("clear");
   if (browsing) await visit(PULLS_PAGE);
   await refresh();
@@ -148,16 +145,28 @@ function panel(name) {
 }
 $("panels").onclick = (e) => { if (e.target.dataset.panel) panel(e.target.dataset.panel); };
 
+// Loading one web page sends many requests of its own: data, statistics, badges. These are hidden
+// unless asked for, so that the pages opened and the changes made are easy to see.
+const isBackground = (x) => x.type !== undefined && x.type !== "Document";
+let background = false;
+$("background").onchange = (e) => { background = e.target.checked; refresh(); };
+
 let shown = "";
+let latest = "";
+let cleared = ""; // The browsers' log is not emptied by a reset, so skip what came before it.
 async function refresh() {
   const [log, state, visits] = await Promise.all([
     api("log"), api("state"), browsing ? api("browser/log") : { entries: [] },
   ]);
-  // The browsers keep their own log. Leave out the files a page loads for itself.
-  const pages = visits.entries
-    .filter((x) => !["Script", "Stylesheet", "Image", "Font"].includes(x.type) && !x.url.includes("collector.github.com"))
+  // The browsers keep their own log, newest first like the proxy's.
+  latest = visits.entries[0]?.at ?? latest;
+  const pages = visits.entries.filter((x) => x.at > cleared)
     .map((x) => ({ ...x, decision: x.action === "real" ? "pass" : x.action }));
-  const rows = [...log.entries, ...pages].sort((a, b) => new Date(b.at) - new Date(a.at));
+  const quiet = pages.filter(isBackground).length;
+  $("background").hidden = !quiet;
+  $("background").querySelector("span").textContent = `Show ${quiet} background request${quiet === 1 ? "" : "s"}`;
+  const rows = [...log.entries, ...pages.filter((x) => background || !isBackground(x))]
+    .sort((a, b) => new Date(b.at) - new Date(a.at));
   // Redraw only on a change, so that reading or selecting the log is not interrupted.
   const now = JSON.stringify([rows.length, rows[0], state]);
   if (now === shown) return;

@@ -12,7 +12,7 @@ button:hover{border-color:#93a19c}
 button:disabled{opacity:.5;cursor:default}
 :focus-visible{outline:2px solid var(--fake);outline-offset:1px}
 .pane{flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--line);border-radius:7px;overflow:hidden}
-#go{display:flex;align-items:center;gap:8px;padding:7px 8px 7px 12px;border-bottom:1px solid var(--line)}
+#go{display:flex;gap:8px;flex:0 1 620px;margin-left:auto}
 .frames{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr}
 .frames>div{display:flex;flex-direction:column;min-width:0}
 .frames>div+div{border-left:1px solid var(--line)}
@@ -24,7 +24,9 @@ button:disabled{opacity:.5;cursor:default}
 .tabs button[aria-pressed=true],.tabs a[aria-current]{background:var(--pass-bg);color:var(--ink);font-weight:600}
 .log{flex:0 0 27%;min-height:130px;display:flex;flex-direction:column;background:var(--paper);border:1px solid var(--line);border-radius:7px;overflow:hidden}
 .log .bar{min-height:36px;padding-block:4px}
-#counts{color:var(--dim);font-size:13px}
+#counts,#background{color:var(--dim);font-size:13px}
+#background{margin-left:auto;display:flex;align-items:center;gap:6px;cursor:pointer}
+#browsers:not([hidden])~.log{flex-basis:19%}
 .rows{overflow:auto;flex:1}
 table{border-collapse:collapse;width:100%;font-size:13px}
 th{position:sticky;top:0;background:var(--paper);text-align:left;font-weight:500;color:var(--dim)}
@@ -42,7 +44,7 @@ td:nth-child(2),td:nth-child(3){font-family:var(--mono);font-size:12.5px}
 #error{color:var(--refuse);font-size:13px}
 .pane iframe{flex:1;border:0;width:100%}
 .note{padding:12px 14px;margin:0;color:var(--dim)}
-#go input{flex:1;min-width:0;border:0;padding:5px 2px;font:12.5px var(--mono);color:inherit;background:none}
+#go input{flex:1;min-width:0;border:1px solid var(--line);border-radius:5px;padding:5px 9px;font:12.5px var(--mono);color:inherit;background:var(--paper)}
 #go button{background:var(--ink);color:#fff;border-color:var(--ink)}
 .saved{padding:7px 12px;border-bottom:1px solid #e8edeb}
 .saved span{color:var(--dim);margin-left:10px}

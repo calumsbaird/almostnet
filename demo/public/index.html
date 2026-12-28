@@ -15,23 +15,22 @@
     <a href="/docs">Docs</a>
   </nav>
   <span id="error" role="alert"></span>
+  <form id="go" hidden>
+    <input id="address" aria-label="Address for both browsers" value="https://github.com/calumsbaird/almostnet-demoapp/pulls" spellcheck="false">
+    <button>Go in both</button>
+  </form>
 </header>
 
 <div class="actions" id="actions" role="group" aria-label="Try something">
   <button data-action="wikipedia">Read Wikipedia</button>
   <button data-action="list">List pull requests</button>
   <button data-action="open">Open a pull request</button>
-  <button data-action="delete">Try to delete the repo</button>
   <button id="reset">Reset</button>
 </div>
 
 <section class="pane" id="terminals" aria-label="Terminals" hidden></section>
 
 <section class="pane" id="browsers" aria-label="Browsers" hidden>
-  <form id="go">
-    <input id="address" aria-label="Address for both browsers" value="https://github.com/calumsbaird/almostnet-demoapp/pulls" spellcheck="false">
-    <button>Go in both</button>
-  </form>
   <div class="frames">
     <div><h2>Through AlmostNet</h2><div class="frame" id="left"></div></div>
     <div><h2>The real internet</h2><div class="frame" id="right"></div></div>
@@ -44,6 +43,7 @@
       <button data-panel="log" aria-pressed="true">Request log</button>
       <button data-panel="state" aria-pressed="false">Saved changes</button>
     </div>
+    <label id="background"><input type="checkbox"> <span></span></label>
     <span id="counts"></span>
   </div>
   <div class="rows" id="log"><table>
