@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>AlmostNet terminal</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/css/xterm.min.css">
+<style>*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column;background:#14161a;color:#e8eaed;font:14px system-ui}
+#try{display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px}button{font:12px ui-monospace,monospace;background:#23272e;color:inherit;border:1px solid #3b414b;border-radius:6px;padding:6px 10px;cursor:pointer}
+main{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#3b414b}section{background:#14161a;min-width:0;min-height:0;display:flex;flex-direction:column}
+h2{font-size:13px;font-weight:600;margin:0;padding:8px 12px;border-top:3px solid #f0a34a}#r h2{border-color:#58b48a}h2 span{font-weight:400;color:#a5acb8}.t{flex:1;min-height:0;padding:4px 0 4px 12px}
+#log[hidden]{display:none}#log{height:92px;overflow:auto;padding:6px 12px;border-top:1px solid #3b414b;font:12px ui-monospace,monospace}#log b{color:#f0a34a}@media(max-width:700px){main{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}</style>
+<div id="try"></div><main><section id="p"><h2>Through AlmostNet <span id="ps">starting…</span></h2><div class="t"></div></section><section id="r"><h2>Same command, real internet <span id="rs">starting…</span></h2><div class="t"></div></section></main><div id="log" aria-label="Request log">No requests yet.</div>
+<script src="https://cdn.jsdelivr.net/npm/@xterm/xterm@5.5.0/lib/xterm.min.js"></script><script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.10.0/lib/addon-fit.min.js"></script>
+<script>
+const t=new URLSearchParams(location.search).get("t"),$=s=>document.querySelector(s),panes={};
+const send=d=>{for(const p of Object.values(panes))if(p.ws?.readyState===1)p.ws.send("0"+d)};
+for(const [id,side] of [["p","proxied"],["r","real"]]){
+ const term=new Terminal({fontSize:13,disableStdin:side==="real",cursorBlink:side==="proxied",theme:{background:"#14161a"}}),fit=new FitAddon.FitAddon();
+ term.loadAddon(fit);term.open($("#"+id+" .t"));const p=panes[side]={term,ws:null},st=$("#"+id+"s");
+ const size=()=>{fit.fit();if(p.ws?.readyState===1)p.ws.send("1"+term.cols+","+term.rows)};new ResizeObserver(size).observe($("#"+id+" .t"));
+ let tries=0;const go=()=>{const ws=p.ws=new WebSocket(location.origin.replace("http","ws")+"/ws?side="+side+"&t="+t);ws.binaryType="arraybuffer";
+  ws.onopen=()=>{tries=0;st.textContent=side==="real"?"mirrors the left, never sends writes":"type here";size()};ws.onmessage=e=>term.write(new Uint8Array(e.data));
+  ws.onclose=()=>{st.textContent=tries<20?"starting, up to 30 seconds…":"stopped, reload to restart";if(tries++<20)setTimeout(go,2000)}};go();
+}
+panes.proxied.term.onData(send);
+const U="https://en.wikipedia.org/api/rest_v1/page/summary/Capybara";
+for(const [n,c] of [["curl Wikipedia",`curl -sL ${U} | grep -o '"extract":"[^.]*'`],["Same in Python",`python3 -c "import urllib.request as u,re;print(re.search('(largest|smallest) living rodent',u.urlopen(u.Request('${U}',headers={'User-Agent':'curl/8'})).read().decode())[0])"`],["Try to write","curl -s -X POST -d hello https://example.com/"],["Open a pull request",`curl -s https://api.github.com/repos/calumsbaird/almostnet-demoapp/pulls -d '{"title":"Hello from the terminal","head":"claude/project-thread-wwchbw","base":"master"}' | grep -m3 -E '"(number|title|message)"|not sent'`],["List pull requests","curl -s https://api.github.com/repos/calumsbaird/almostnet-demoapp/pulls | grep -E '^    \"(number|title)\"|message'"]]){
+ const b=document.createElement("button");b.textContent=n;b.title=c;b.onclick=()=>{send(c+"\r");panes.proxied.term.focus()};$("#try").append(b)}
+if(new URLSearchParams(location.search).has("bare"))$("#log").hidden=true;else setInterval(async()=>{try{const l=await(await fetch("/log?t="+t)).json();if(!l.length)return;$("#log").replaceChildren(...l.slice(-30).reverse().map(e=>{const d=document.createElement("div"),b=document.createElement("b");b.textContent=e.decision+" ";d.append(b,`${e.method} ${e.url}  ${e.status}  ${e.reason}`);return d}))}catch{}},2000);
+</script></html>
