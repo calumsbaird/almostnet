@@ -15,29 +15,16 @@ The demo has two pages, each showing the same action through AlmostNet and on th
 
 Each request gets one of four decisions, and every decision is logged with its reason.
 
-```mermaid
-flowchart LR
-  A[Request] --> B{What is it?}
-  B -->|a read| C[Pass<br>real page]
-  B -->|a read of something<br>changed here| D[Edit<br>real page plus fake changes]
-  B -->|a change we can copy| E[Fake<br>saved here, nothing sent]
-  B -->|any other change| F[Refuse<br>nothing sent]
-```
+![Every request goes to AlmostNet. Reads go on to the real internet. Writes are saved in a separate copy and added to later reads.](docs/idea.svg)
+
+- **Pass:** a read. The real reply comes back unchanged.
+- **Edit:** a read of something changed here. The real reply comes back with the fake changes added.
+- **Fake:** a change we can copy. It is saved and answered, but never sent.
+- **Refuse:** any other change. Nothing is sent.
 
 The parts run as four Cloudflare Workers:
 
-```mermaid
-flowchart LR
-  You[Your browser] --> Demo[demo<br>the web page]
-  Demo --> Sandbox[sandbox<br>two terminals]
-  Demo --> Browser[browser<br>two live browsers]
-  Demo --> Core
-  Sandbox --> Core[core<br>decides, fakes and logs]
-  Browser --> Core
-  Core -->|reads only| Real[Real sites]
-  Sandbox -->|reads only| Real
-  Browser --> Real
-```
+![The demo page opens terminals and browsers. Both use the shared proxy, which reads the real sites. The browsers also load pages directly.](docs/what-runs-where.svg)
 
 | Folder | What it does |
 | --- | --- |

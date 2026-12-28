@@ -21,6 +21,8 @@ Bundle `src/worker.js` as an ES module and upload it with these bindings: `BROWS
 
 ## Limits
 
+- Only GitHub and Wikipedia load. The one Wikipedia edit is the same as in `core`: the capybara becomes the smallest living rodent.
+- Wikipedia's donation banner is hidden in both browsers, with the cookie it sets when a reader closes it.
 - The new pull request form and the comment box are ours. GitHub only shows its own to signed-in people.
 - If the interception connection drops, the left browser is closed.
 - Simulated pull requests have no checks, reviews or merge box.

@@ -9,72 +9,48 @@
 <body>
 <header>
   <h1>AlmostNet</h1>
-  <span id="mode" class="mode">Connecting</span>
-  <div class="tabs" id="modes">
-    <button data-mode="compare" aria-pressed="true">Compare requests</button>
-    <button data-mode="shell" aria-pressed="false">Full terminal</button>
-    <button data-mode="browsers" aria-pressed="false">Browsers</button>
-  </div>
-  <div class="spacer"></div>
-  <label class="switch"><input type="checkbox" id="hl" checked> Highlight what’s different</label>
-  <a href="/docs">Docs</a>
-  <button id="reset">Reset</button>
+  <nav class="tabs" id="pages" aria-label="Pages">
+    <a href="#terminals">Terminals</a>
+    <a href="#browsers">Browsers</a>
+    <a href="/docs">Docs</a>
+  </nav>
+  <span id="error" role="alert"></span>
 </header>
 
-<nav id="presets" aria-label="Try a command"></nav>
+<div class="actions" id="actions" role="group" aria-label="Try something">
+  <button data-action="wikipedia">Read Wikipedia</button>
+  <button data-action="list">List pull requests</button>
+  <button data-action="open">Open a pull request</button>
+  <button data-action="delete">Try to delete the repo</button>
+  <button id="reset">Reset</button>
+</div>
 
-<main id="compare">
-  <section class="pane" aria-labelledby="lt">
-    <div class="bar">
-      <h2 id="lt">Through AlmostNet</h2>
-      <div class="tabs" data-side="left">
-        <button data-view="term" aria-pressed="true">Terminal</button>
-        <button data-view="page" aria-pressed="false">Page</button>
-      </div>
-    </div>
-    <div class="address" id="laddr" hidden></div>
-    <div class="term" id="left" tabindex="0"></div>
-    <div class="page" id="leftpage" hidden></div>
-    <form id="prompt">
-      <span aria-hidden="true">$</span>
-      <input id="cmd" aria-label="Command" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="curl https://…">
-      <button>Run</button>
-    </form>
-  </section>
-  <section class="pane" aria-labelledby="rt">
-    <div class="bar">
-      <h2 id="rt">The real internet</h2>
-      <div class="tabs" data-side="right">
-        <button data-view="term" aria-pressed="true">Terminal</button>
-        <button data-view="page" aria-pressed="false">Page</button>
-        <button data-view="state" aria-pressed="false">Saved changes</button>
-      </div>
-    </div>
-    <div class="address" id="raddr" hidden></div>
-    <div class="term" id="right" tabindex="0"></div>
-    <div class="page" id="rightpage" hidden></div>
-    <div class="state" id="state" hidden></div>
-  </section>
-</main>
-<section class="pane embed" id="shell" aria-label="Full terminal" hidden></section>
-<section class="pane embed" id="browsers" aria-label="Browsers" hidden>
+<section class="pane" id="terminals" aria-label="Terminals" hidden></section>
+
+<section class="pane" id="browsers" aria-label="Browsers" hidden>
   <form id="go">
-    <input id="page" aria-label="Address for both browsers" value="https://github.com/calumsbaird/almostnet-demoapp/pulls" spellcheck="false">
+    <input id="address" aria-label="Address for both browsers" value="https://github.com/calumsbaird/almostnet-demoapp/pulls" spellcheck="false">
     <button>Go in both</button>
-    <button type="button" id="openpr">Open a pull request</button>
   </form>
   <div class="frames">
-    <div><h2>Through AlmostNet</h2><div class="frame" id="lframe"></div></div>
-    <div><h2>The real internet</h2><div class="frame" id="rframe"></div></div>
+    <div><h2>Through AlmostNet</h2><div class="frame" id="left"></div></div>
+    <div><h2>The real internet</h2><div class="frame" id="right"></div></div>
   </div>
 </section>
 
-<section class="log" aria-labelledby="logt">
-  <div class="bar"><h2 id="logt">Request log</h2><span id="counts"></span></div>
-  <div class="rows"><table>
+<section class="log" aria-label="What AlmostNet did">
+  <div class="bar">
+    <div class="tabs" id="panels">
+      <button data-panel="log" aria-pressed="true">Request log</button>
+      <button data-panel="state" aria-pressed="false">Saved changes</button>
+    </div>
+    <span id="counts"></span>
+  </div>
+  <div class="rows" id="log"><table>
     <thead><tr><th>Decision</th><th>Method</th><th>Address</th><th>Why</th></tr></thead>
-    <tbody id="log"></tbody>
+    <tbody id="entries"></tbody>
   </table></div>
+  <div class="rows state" id="state" hidden></div>
 </section>
 <script type="module" src="/app.js"></script>
 </body>
