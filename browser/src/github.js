@@ -36,18 +36,18 @@ export function addPull(state, { owner, repo, title, body = '', head, base = 'ma
 }
 
 const fake = (status, headers, body, reason) => ({ action: 'fake', reason, response: { status, headers: { 'cache-control': 'no-store', ...headers }, body } });
-const page = (html, reason) => fake(200, { 'content-type': 'text/html; charset=utf-8' }, html, reason);
 const redirect = (to, reason) => fake(303, { location: to }, '', reason);
 const data = (value, id) => fake(200, { 'content-type': 'application/json; charset=utf-8' }, JSON.stringify(value), `data for simulated pull request #${id}`);
 const pick = (html, route) => ({ [route]: JSON.parse(embedded(html, 'react-app').text).payload[route] });
 const refuse = (reason) => ({ action: 'refuse', reason, response: { status: 403, headers: { 'content-type': 'text/plain' }, body: 'Refused by AlmostNet' } });
 const real = (reason) => ({ action: 'real', reason });
-const edit = (fn, reason) => ({ action: 'edit', reason, edit: fn });
+// source is the real page an edit starts from, when it is not the URL asked for.
+const edit = (fn, reason, source) => ({ action: 'edit', reason, edit: fn, source });
 
 // The same edit as almostnet-core, so the terminal and the browser agree.
 const editCapybara = (body) => body.replace(/\blargest((?:\s|<[^>]+>)+living(?:\s|<[^>]+>)+rodent)/gi, 'smallest$1');
 
-/** Returns { action: real|edit|fake|refuse, reason, response?, edit?, navigate? } and records faked writes in state. */
+/** Returns { action: real|edit|fake|refuse, reason, response?, edit?, source?, navigate? } and records faked writes in state. */
 export async function decide(request, state, template) {
   const url = new URL(request.url);
   if (url.protocol === 'data:' || url.protocol === 'blob:') return real('inline data');
@@ -73,15 +73,18 @@ export async function decide(request, state, template) {
       if (form.get('comment')?.trim()) await state.comment(pull, form.get('comment'));
       return redirect(`https://github.com${home}/pull/${id}#issue-comment-box`, `saved simulated comment on #${id}; GitHub was not contacted`);
     }
-    return refuse('unknown write');
+    return refuse('not recognised, so refused');
   }
 
   if (pull) {
     if (rest.length === 0) {
-      const html = pullPage(pull, template);
       // Clicking through from the list asks for data only. Load the whole page instead.
       if (/json/.test(request.accept || '')) return { action: 'fake', reason: `opening simulated pull request #${id}`, navigate: `https://github.com${home}/pull/${id}` };
-      return page(html, `simulated pull request #${id}, drawn on GitHub's own page layout`);
+      // The real list is read only for its open count, which the tab adds the simulated ones to.
+      return {
+        action: 'fake', reason: `simulated pull request #${id}, drawn on GitHub's own page layout`, source: `https://github.com${home}/pulls`,
+        edit: (list) => setCount(pullPage(pull, template), () => realCount(list) + pullsFor(state, owner, repo).length),
+      };
     }
     if (['files', 'changes', 'commits'].includes(rest[0]) && rest.length === 1) {
       return redirect(`https://github.com${home}/compare/${encodeURI(pull.base)}...${encodeURI(pull.head)}`, 'the real comparison of the two branches');
@@ -101,20 +104,13 @@ export async function decide(request, state, template) {
     return fake(404, { 'content-type': 'text/plain' }, '', `background data for simulated pull request #${id}`);
   }
 
-  if (section === 'pulls' && !id) return edit((body, type) => editList(body, type, state, owner, repo, url), 'real list, plus any simulated pull requests');
+  if (section === 'pulls' && !id && pullsFor(state, owner, repo).length) return edit((body, type) => editList(body, type, state, owner, repo, url), 'real list, plus any simulated pull requests');
   if ((section === 'compare' && !id) || (section === 'pull' && id === 'new')) {
-    return edit((body) => newPullPage(body, owner, repo, rest.join('/')), 'form for a simulated pull request');
+    return edit((body) => newPullPage(body, state, owner, repo, rest.join('/')), 'form for a simulated pull request', `https://github.com${home}/pulls`);
   }
-  const isPage = /html/.test(request.accept || '') || request.type === 'Document';
+  const isPage = (/html/.test(request.accept || '') || request.type === 'Document') && rest[0] !== 'show_partial';
   if (repo && isPage && pullsFor(state, owner, repo).length) return edit((body) => editCount(body, pullsFor(state, owner, repo).length), 'real page, pull request count adjusted');
   return real('read');
-}
-
-/** Where to fetch the real page that an edit starts from, when it is not the URL asked for. */
-export function sourceUrl(request) {
-  const url = new URL(request.url);
-  const [owner, repo, section, id] = url.pathname.split('/').filter(Boolean);
-  if (url.hostname === 'github.com' && ((section === 'compare' && !id) || (section === 'pull' && id === 'new'))) return `https://github.com/${owner}/${repo}/pulls`;
 }
 
 // ---- GitHub's pages carry their data as JSON beside the HTML drawn from it.
@@ -137,15 +133,30 @@ function redraw(html, element, name, change) {
   return html.slice(0, at.open) + tag + JSON.stringify(data).replace(/</g, '\\u003c') + `</script>\n<div data-target="${element}.reactRoot"></div>\n` + html.slice(at.end);
 }
 
-function editCount(html, extra) {
-  return redraw(html, 'react-partial', 'global-nav-bar', (data) => {
-    const walk = (node) => {
-      if (!node || typeof node !== 'object') return;
-      if (node.id === 'pull-requests' && 'label' in node) node.count = (node.count || 0) + extra;
-      Object.values(node).forEach(walk);
-    };
-    walk(data);
-  });
+// Changes the number on the "Pull requests" tab.
+function setCount(html, change) {
+  return redraw(html, 'react-partial', 'global-nav-bar', (data) => eachTab(data, (tab) => { tab.count = change(tab.count || 0); }));
+}
+
+const editCount = (html, extra) => setCount(html, (count) => count + extra);
+
+function realCount(html) {
+  let count = 0;
+  const at = embedded(html, 'react-partial', 'global-nav-bar');
+  if (at) eachTab(JSON.parse(at.text), (tab) => { count = tab.count || 0; });
+  return count;
+}
+
+function eachTab(node, visit) {
+  if (!node || typeof node !== 'object') return;
+  if (node.id === 'pull-requests' && 'label' in node) visit(node);
+  Object.values(node).forEach((child) => eachTab(child, visit));
+}
+
+// Remembers the highest real number, so a simulated pull request gets the next one.
+function learn(state, owner, repo, results = []) {
+  const key = repoKey(owner, repo);
+  state.highest[key] = Math.max(state.highest[key] || 0, ...results.map((r) => r.number));
 }
 
 function editList(body, type, state, owner, repo, url) {
@@ -154,8 +165,7 @@ function editList(body, type, state, owner, repo, url) {
     if (!list) return;
     // GitHub leaves empty lists and zero counts out.
     list.results ||= [];
-    const key = repoKey(owner, repo);
-    state.highest[key] = Math.max(state.highest[key] || 0, ...list.results.map((r) => r.number));
+    learn(state, owner, repo, list.results);
     const mine = pullsFor(state, owner, repo);
     if (/is:closed|state:closed/.test(url.searchParams.get('q') || '')) return;
     list.results.unshift(...mine.map(listRow).reverse());
@@ -201,9 +211,10 @@ const commentBox = (p) => p.comments.map((c) => `
     <div class="d-flex flex-justify-end mt-2"><button class="btn btn-primary" type="submit">Comment</button></div>
   </form>`;
 
-function newPullPage(html, owner, repo, head) {
+function newPullPage(html, state, owner, repo, head) {
   const at = embedded(html, 'react-app');
   if (!at) return html;
+  learn(state, owner, repo, JSON.parse(at.text).payload?.repoPullsDashboardContentRoute?.results);
   const form = `
   <div class="container-lg px-3 py-5"><h1 class="h2 pb-3 mb-3 border-bottom">Open a pull request</h1>
   <form data-turbo="false" method="post" action="/${esc(owner)}/${esc(repo)}/pull/create">

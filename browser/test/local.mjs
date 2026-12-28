@@ -41,12 +41,17 @@ const right = await browser(9332);
 try {
   await left.go(`${REPO}/pulls`);
   await left.shot('1-list-before');
+  assert.ok(log.some((d) => d.url === `${REPO}/pulls` && d.action === 'real'), 'the list is real until something is faked');
+  const tabCount = `+(document.querySelector('a[href$="/pulls"] [data-component="counter"]')?.innerText.match(/\\d+/)?.[0] || 0)`;
+  const before = await left.js(tabCount);
   await left.go(`${REPO}/compare`);
   await left.shot('2-form');
   await left.js(`document.querySelector('[name=head]').value='add-greeting';document.querySelector('[name=title]').value='Add a friendly <greeting>';document.querySelector('[name=body]').value='Says hello.\\n\\nSecond paragraph.';document.querySelector('form[action$="/pull/create"] button').click()`);
   await left.until("/pull.\\d+$/.test(location.pathname) && document.readyState==='complete'");
   await left.shot('3-pull');
   const pullUrl = await left.js('location.href');
+  await left.until(`${tabCount} === ${before + 1}`);
+  assert.equal(await left.js(tabCount), before + 1, 'the tab counts real and simulated');
   const text = await left.js('document.body.innerText');
   assert.match(pullUrl, /^https:\/\/github\.com\/calumsbaird\/almostnet-demoapp\/pull\/\d+$/);
   for (const want of ['Add a friendly <greeting>', 'Second paragraph.', 'add-greeting']) assert.ok(text.includes(want), want);

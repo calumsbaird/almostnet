@@ -1,6 +1,6 @@
 // Sits between a Chrome browser and the network using the DevTools protocol.
 // Works with any WebSocket already connected to a browser-level endpoint.
-import { decide, sourceUrl } from './github.js';
+import { decide } from './github.js';
 
 const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 const decode = (b64) => new TextDecoder().decode(bytes(b64));
@@ -79,9 +79,15 @@ export async function intercept(cdp, { state, template, onDecision }) {
       const change = pending.get(event.requestId);
       pending.delete(event.requestId);
       const type = event.responseHeaders?.find((h) => h.name.toLowerCase() === 'content-type')?.value || '';
-      if (!change || event.responseStatusCode !== 200) return send('Fetch.continueResponse');
-      const { body, base64Encoded } = await send('Fetch.getResponseBody');
-      const text = change(base64Encoded ? decode(body) : body, type);
+      if (!change) return send('Fetch.continueResponse');
+      const ok = event.responseStatusCode === 200;
+      if (!ok && change.action !== 'fake') return send('Fetch.continueResponse');
+      const { body, base64Encoded } = ok ? await send('Fetch.getResponseBody') : { body: '' };
+      const text = change.edit(base64Encoded ? decode(body) : body, type);
+      if (change.action === 'fake') {
+        // Not the real page's headers: its script policy only allows the scripts of that exact page.
+        return send('Fetch.fulfillRequest', { responseCode: 200, body: encode(text), responseHeaders: headerList({ 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }) });
+      }
       const drop = /^(content-length|content-encoding|transfer-encoding|etag|cache-control)$/i;
       return send('Fetch.fulfillRequest', {
         responseCode: 200, body: encode(text),
@@ -97,9 +103,9 @@ export async function intercept(cdp, { state, template, onDecision }) {
     onDecision({ action: result.action, method, url, reason: result.reason, type: event.resourceType });
 
     if (result.action === 'real') return send('Fetch.continueRequest');
-    if (result.action === 'edit') {
-      pending.set(event.requestId, result.edit);
-      return send('Fetch.continueRequest', { interceptResponse: true, url: sourceUrl(request) });
+    if (result.edit) {
+      pending.set(event.requestId, result);
+      return send('Fetch.continueRequest', { interceptResponse: true, url: result.source });
     }
     if (result.navigate) {
       await send('Fetch.failRequest', { errorReason: 'Aborted' });
